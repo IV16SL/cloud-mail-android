@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import me.huanjue.cloudmail.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.huanjue.cloudmail.CloudMailApp
@@ -168,10 +170,10 @@ fun ComposeScreen(
                         if (cursor.moveToFirst() && idx >= 0) cursor.getLong(idx) else 0L
                     } ?: 0L
                     if (size > 20 * 1024 * 1024) {
-                        throw Exception("文件 $name 超过 20MB 限制")
+                        throw Exception(context.getString(R.string.compose_file_too_large, name))
                     }
                     val bytes = cr.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw Exception("无法读取文件 $name")
+                        ?: throw Exception(context.getString(R.string.compose_file_unreadable, name))
                     val mime = cr.getType(uri) ?: "application/octet-stream"
                     SendAttachment(
                         content = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
@@ -188,7 +190,7 @@ fun ComposeScreen(
     fun doSend() {
         val accountId = fromAccount?.accountId
         if (accountId == null) {
-            snack("还没有可用的发件账号")
+            snack(context.getString(R.string.compose_no_account))
             return
         }
         scope.launch {
@@ -196,7 +198,7 @@ fun ComposeScreen(
             val atts = try {
                 encodeAttachments(attachments)
             } catch (e: Exception) {
-                snack("附件处理失败：${e.message}")
+                snack(context.getString(R.string.compose_attach_failed, e.message ?: ""))
                 encodingAttachments = false
                 return@launch
             }
@@ -207,7 +209,7 @@ fun ComposeScreen(
             }
             val emails = allRecipients()
             if (emails.isEmpty()) {
-                snack("收件人不能为空")
+                snack(context.getString(R.string.compose_to_empty))
                 return@launch
             }
             checkingKeys = true
@@ -216,7 +218,7 @@ fun ComposeScreen(
             checkingKeys = false
             val missing = status.filter { !it.value }.keys
             if (missing.isNotEmpty()) {
-                snack("以下收件人没有 PGP 公钥，无法加密发送：${missing.joinToString("、")}")
+                snack(context.getString(R.string.compose_keys_missing_send, missing.joinToString("、")))
                 return@launch
             }
             // 加密由服务端完成（openpgp，按收件人公钥逐个加密），发件箱存明文
@@ -292,13 +294,13 @@ fun ComposeScreen(
     if (showSaveDraftDialog) {
         AlertDialog(
             onDismissRequest = { showSaveDraftDialog = false },
-            title = { Text("保存草稿？") },
-            text = { Text("是否把当前内容保存到草稿箱？") },
+            title = { Text(stringResource(R.string.compose_save_draft_title)) },
+            text = { Text(stringResource(R.string.compose_save_draft_msg)) },
             confirmButton = {
                 TextButton(onClick = {
                     showSaveDraftDialog = false
                     saveAndBack()
-                }) { Text("保存") }
+                }) { Text(stringResource(R.string.compose_save_draft)) }
             },
             dismissButton = {
                 Row {
@@ -306,9 +308,9 @@ fun ComposeScreen(
                         // 不保存：已有草稿保留原样，直接退出
                         showSaveDraftDialog = false
                         onBack()
-                    }) { Text("不保存") }
+                    }) { Text(stringResource(R.string.compose_discard)) }
                     TextButton(onClick = { showSaveDraftDialog = false }) {
-                        Text("取消")
+                        Text(stringResource(R.string.common_cancel))
                     }
                 }
             }
@@ -319,10 +321,10 @@ fun ComposeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("写信") },
+                title = { Text(stringResource(R.string.compose_title)) },
                 navigationIcon = {
                     IconButton(onClick = { backWithConfirm() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 actions = {
@@ -330,7 +332,7 @@ fun ComposeScreen(
                         onClick = { doSend() },
                         enabled = !sending && !checkingKeys
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送")
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.common_send))
                     }
                 }
             )
@@ -352,7 +354,7 @@ fun ComposeScreen(
                     value = fromAccount?.email ?: "",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("发件人") },
+                    label = { Text(stringResource(R.string.compose_from)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -377,7 +379,7 @@ fun ComposeScreen(
             OutlinedTextField(
                 value = to,
                 onValueChange = { to = it },
-                label = { Text("收件人（逗号分隔）") },
+                label = { Text(stringResource(R.string.compose_to)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -388,10 +390,10 @@ fun ComposeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (!showCc) {
-                    TextButton(onClick = { showCc = true }) { Text("抄送") }
+                    TextButton(onClick = { showCc = true }) { Text(stringResource(R.string.compose_cc)) }
                 }
                 if (!showBcc) {
-                    TextButton(onClick = { showBcc = true }) { Text("密送") }
+                    TextButton(onClick = { showBcc = true }) { Text(stringResource(R.string.compose_bcc)) }
                 }
             }
             if (showCc) {
@@ -402,12 +404,12 @@ fun ComposeScreen(
                     OutlinedTextField(
                         value = cc,
                         onValueChange = { cc = it },
-                        label = { Text("抄送（逗号分隔）") },
+                        label = { Text(stringResource(R.string.compose_cc_hint)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { showCc = false; cc = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭抄送")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.compose_close_cc))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -420,12 +422,12 @@ fun ComposeScreen(
                     OutlinedTextField(
                         value = bcc,
                         onValueChange = { bcc = it },
-                        label = { Text("密送（逗号分隔）") },
+                        label = { Text(stringResource(R.string.compose_bcc_hint)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { showBcc = false; bcc = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭密送")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.compose_close_bcc))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -433,7 +435,7 @@ fun ComposeScreen(
             OutlinedTextField(
                 value = subject,
                 onValueChange = { subject = it },
-                label = { Text("主题") },
+                label = { Text(stringResource(R.string.compose_subject)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -452,9 +454,9 @@ fun ComposeScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("PGP 加密", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.compose_pgp_encrypt), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "收件人需有公钥，由服务器加密发送",
+                            stringResource(R.string.compose_pgp_recipients_need_key),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -470,12 +472,12 @@ fun ComposeScreen(
                 val emails = allRecipients()
                 val missing = keyStatus.filter { !it.value }.keys
                 val statusText = when {
-                    checkingKeys -> "正在查询收件人公钥…"
-                    emails.isEmpty() -> "请先填写收件人"
-                    keyStatus.size < emails.size -> "正在查询收件人公钥…"
-                    missing.isEmpty() -> if (emails.size == 1) "✓ 收件人有公钥，可以加密发送"
-                        else "✓ ${emails.size} 个收件人有公钥，可以加密发送"
-                    else -> "✗ 没有公钥：${missing.joinToString("、")}"
+                    checkingKeys -> stringResource(R.string.compose_checking_keys)
+                    emails.isEmpty() -> stringResource(R.string.compose_fill_to_first)
+                    keyStatus.size < emails.size -> stringResource(R.string.compose_checking_keys)
+                    missing.isEmpty() -> if (emails.size == 1) stringResource(R.string.compose_keys_ok_one)
+                        else stringResource(R.string.compose_keys_ok_many, emails.size)
+                    else -> stringResource(R.string.compose_keys_missing, missing.joinToString("、"))
                 }
                 val statusColor = when {
                     checkingKeys || emails.isEmpty() || keyStatus.size < emails.size ->
@@ -493,7 +495,7 @@ fun ComposeScreen(
             OutlinedTextField(
                 value = body,
                 onValueChange = { body = it },
-                label = { Text("正文") },
+                label = { Text(stringResource(R.string.compose_body)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(240.dp)
@@ -507,11 +509,11 @@ fun ComposeScreen(
                 TextButton(onClick = { pickFiles.launch("*/*") }) {
                     Icon(Icons.Default.AttachFile, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
-                    Text("附件")
+                    Text(stringResource(R.string.compose_attachments))
                 }
                 if (attachments.isNotEmpty()) {
                     Text(
-                        "${attachments.size} 个文件",
+                        stringResource(R.string.compose_attachment_count, attachments.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -522,7 +524,7 @@ fun ComposeScreen(
                     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                         if (cursor.moveToFirst() && idx >= 0) cursor.getString(idx) else uri.lastPathSegment
-                    } ?: "附件"
+                    } ?: stringResource(R.string.compose_attachment)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -536,13 +538,13 @@ fun ComposeScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        name ?: "附件",
+                        name ?: stringResource(R.string.compose_attachment),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                         maxLines = 1
                     )
                     IconButton(onClick = { attachments = attachments - uri }) {
-                        Icon(Icons.Default.Close, contentDescription = "移除附件")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.compose_remove_attachment))
                     }
                 }
             }

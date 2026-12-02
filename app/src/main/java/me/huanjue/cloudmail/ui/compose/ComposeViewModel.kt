@@ -66,7 +66,7 @@ class ComposeViewModel(
     ) {
         val recipients = parseAddresses(to)
         if (recipients.isEmpty()) {
-            _uiState.value = ComposeUiState.Error("收件人不能为空")
+            _uiState.value = ComposeUiState.Error(settings.getString(me.huanjue.cloudmail.R.string.compose_to_empty))
             return
         }
         _uiState.value = ComposeUiState.Sending
@@ -93,7 +93,7 @@ class ComposeViewModel(
             } catch (e: ApiException) {
                 _uiState.value = ComposeUiState.Error(e.message)
             } catch (e: Exception) {
-                _uiState.value = ComposeUiState.Error("网络错误：${e.message}")
+                _uiState.value = ComposeUiState.Error(settings.getString(me.huanjue.cloudmail.R.string.common_network_error, e.message ?: ""))
             }
         }
     }

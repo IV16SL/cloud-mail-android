@@ -39,8 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import me.huanjue.cloudmail.R
 import me.huanjue.cloudmail.CloudMailApp
 import me.huanjue.cloudmail.data.model.MailAccount
+import me.huanjue.cloudmail.ui.theme.SectionCard
 
 /** 抽屉顶部的账号切换头（仿 Gmail）：点开展示已登录账号 + 添加账号 */
 @Composable
@@ -97,97 +100,99 @@ fun AccountHeader(
 
     var expanded by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 头像：有自定义头像显示图片，否则显示名首字
-            Box(
+    SectionCard(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val bitmap = avatarBitmap
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = "avatar",
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                    )
-                } else {
+                // 头像：有自定义头像显示图片，否则显示名首字
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bitmap = avatarBitmap
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = stringResource(R.string.home_avatar),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Text(
+                            text = (displayName ?: activeSession?.username)?.firstOrNull()?.uppercase() ?: "C",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = (displayName ?: activeSession?.username)?.firstOrNull()?.uppercase() ?: "C",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.titleMedium
+                        text = displayName ?: activeSession?.username ?: "Cloud Mail",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        // 有显示名时第二行显示邮箱，否则显示服务器地址
+                        text = if (displayName != null) activeSession?.username ?: "" else serverUrl ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = displayName ?: activeSession?.username ?: "Cloud Mail",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    // 有显示名时第二行显示邮箱，否则显示服务器地址
-                    text = if (displayName != null) activeSession?.username ?: "" else serverUrl ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = stringResource(R.string.home_switch_account)
                 )
             }
-            Icon(
-                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = "切换账号"
-            )
-        }
 
-        if (expanded) {
-            sessions.forEach { session ->
-                val selected = session.userId == activeSession?.userId
+            if (expanded) {
+                sessions.forEach { session ->
+                    val selected = session.userId == activeSession?.userId
+                    NavigationDrawerItem(
+                        label = {
+                            Text(
+                                session.username,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        icon = {
+                            if (selected) Icon(Icons.Default.Check, contentDescription = null)
+                            else Icon(Icons.Default.Person, contentDescription = null)
+                        },
+                        selected = selected,
+                        onClick = {
+                            expanded = false
+                            if (!selected) onSwitchAccount(session.userId)
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
                 NavigationDrawerItem(
-                    label = {
-                        Text(
-                            session.username,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    icon = {
-                        if (selected) Icon(Icons.Default.Check, contentDescription = null)
-                        else Icon(Icons.Default.Person, contentDescription = null)
-                    },
-                    selected = selected,
+                    label = { Text(stringResource(R.string.home_add_account)) },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    selected = false,
                     onClick = {
                         expanded = false
-                        if (!selected) onSwitchAccount(session.userId)
+                        onAddAccount()
                     },
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
+                Spacer(Modifier.height(8.dp))
             }
-            NavigationDrawerItem(
-                label = { Text("添加账号") },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                selected = false,
-                onClick = {
-                    expanded = false
-                    onAddAccount()
-                },
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
