@@ -519,12 +519,13 @@ fun ComposeScreen(
                     )
                 }
             }
+            val fallbackAttachmentName = stringResource(R.string.compose_attachments)
             attachments.forEach { uri ->
                 val name = remember(uri) {
                     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                         if (cursor.moveToFirst() && idx >= 0) cursor.getString(idx) else uri.lastPathSegment
-                    } ?: stringResource(R.string.compose_attachment)
+                    } ?: fallbackAttachmentName
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -538,7 +539,7 @@ fun ComposeScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        name ?: stringResource(R.string.compose_attachment),
+                        name,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                         maxLines = 1
